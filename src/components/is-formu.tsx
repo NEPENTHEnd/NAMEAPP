@@ -260,7 +260,15 @@ export function IsFormu({
     try {
       const secilenler = await nav.contacts.select(alanlar, { multiple: false })
       const c = secilenler?.[0]
-      if (!c) return // kişi seçmeden kapattı
+      if (!c) {
+        // Kişi seçmeden kapatınca da boş döner; ama One UI 9 (Android 17) Samsung'larda
+        // kişi SEÇİLDİĞİ hâlde boş dönüyor (2026-10) → sessiz kalma, nedenini söyle.
+        setRehberMesaj({
+          metin: "Rehberden kişi bilgisi gelmedi. Yeni Samsung'larda (One UI 9) bu özellik şu an çalışmayabiliyor — adı ve telefonu elle yazın.",
+          hata: true,
+        })
+        return
+      }
       // Alanlar dizi gelir ama bazı telefonlarda boş/tek değer olabiliyor → ilk dolu değer
       const ilk = (v: unknown) =>
         (Array.isArray(v) ? v : [v])
