@@ -203,36 +203,95 @@ export function IsFormu({
     return () => document.removeEventListener("mousedown", disari)
   }, [])
 
-  // İlgili kişi & telefon — ayrı kutular; rehberden seçince ikisi de dolar
+  // İlgili kişi & telefon — ayrı kutular; rehberden seçince ikisi de dolar.
+  // Rehberden gelen ad/telefon SABİT değildir: kutular normal metin kutusudur, seçimden
+  // sonra imleç ad kutusuna gelir ve kişi istediği gibi düzeltir.
   const [ilgiliKisi, setIlgiliKisi] = useState(varsayilan.ilgili_kisi ?? "")
   const [telefon, setTelefon] = useState(varsayilan.telefon ?? "")
-  const [rehberVar, setRehberVar] = useState(false)
+  const ilgiliRef = useRef<HTMLInputElement>(null)
+  // "var" = tarayıcı rehber seçiciyi destekliyor; "desteksiz" = Android ama tarayıcı
+  // desteklemiyor (ör. Samsung Internet) → butonu yine göster, basınca nedenini söyle.
+  const [rehberDurum, setRehberDurum] = useState<"gizli" | "var" | "desteksiz">("gizli")
+  const [rehberMesaj, setRehberMesaj] = useState<{ metin: string; hata: boolean } | null>(null)
+  // Tarayıcının verebildiği alanlar. Desteklenmeyen bir alan istenirse select() hata
+  // verip HİÇ açılmaz — Android 17 / One UI 9 ile gelen yeni rehber gizlilik
+  // sisteminde liste değişebiliyor, o yüzden önceden sorup yalnız desteklenenleri isteriz.
+  const rehberAlanlar = useRef<string[]>(["name", "tel"])
   useEffect(() => {
-    const nav = navigator as Navigator & { contacts?: { select?: unknown } }
-    setRehberVar(!!nav.contacts && typeof nav.contacts.select === "function")
+    const nav = navigator as Navigator & {
+      contacts?: { select?: unknown; getProperties?: () => Promise<string[]> }
+    }
+    if (nav.contacts && typeof nav.contacts.select === "function") {
+      setRehberDurum("var")
+      nav.contacts
+        .getProperties?.()
+        .then((destek) => {
+          if (Array.isArray(destek) && destek.length > 0) {
+            rehberAlanlar.current = ["name", "tel"].filter((a) => destek.includes(a))
+          }
+        })
+        .catch(() => {})
+    } else if (/android/i.test(navigator.userAgent)) {
+      setRehberDurum("desteksiz")
+    }
   }, [])
   async function rehberdenSec() {
+    setRehberMesaj(null)
+    const nav = navigator as Navigator & {
+      contacts?: {
+        select: (
+          props: string[],
+          opts?: { multiple?: boolean }
+        ) => Promise<Array<{ name?: unknown; tel?: unknown }>>
+      }
+    }
+    if (rehberDurum !== "var" || !nav.contacts) {
+      setRehberMesaj({
+        metin: "Bu tarayıcı rehberden seçmeyi desteklemiyor. Siteyi Google Chrome'da açın ya da adı ve telefonu elle yazın.",
+        hata: true,
+      })
+      return
+    }
+    const alanlar = rehberAlanlar.current
+    if (alanlar.length === 0) {
+      setRehberMesaj({ metin: "Telefon rehberden ad/telefon vermiyor. Elle yazabilirsiniz.", hata: true })
+      return
+    }
     try {
-      const nav = navigator as Navigator & {
-        contacts?: {
-          select: (
-            props: string[],
-            opts?: { multiple?: boolean }
-          ) => Promise<Array<{ name?: string[]; tel?: string[] }>>
-        }
-      }
-      if (!nav.contacts) return
-      const secilenler = await nav.contacts.select(["name", "tel"], { multiple: false })
+      const secilenler = await nav.contacts.select(alanlar, { multiple: false })
       const c = secilenler?.[0]
-      if (c) {
-        const ad = Array.isArray(c.name) ? c.name[0] : c.name
-        const tel = Array.isArray(c.tel) ? c.tel[0] : c.tel
-        if (ad) setIlgiliKisi(ad)
-        if (tel) setTelefon(tel)
-        if ((ad || tel) && degisiklikTakip) setDegisti(true)
+      if (!c) return // kişi seçmeden kapattı
+      // Alanlar dizi gelir ama bazı telefonlarda boş/tek değer olabiliyor → ilk dolu değer
+      const ilk = (v: unknown) =>
+        (Array.isArray(v) ? v : [v])
+          .map((x) => (typeof x === "string" ? x.trim() : ""))
+          .find(Boolean) ?? ""
+      const ad = ilk(c.name)
+      const tel = ilk(c.tel)
+      if (!ad && !tel) {
+        setRehberMesaj({
+          metin: "Seçilen kişinin adı/telefonu gelmedi. Chrome'un Kişiler iznini kontrol edin (Ayarlar › Uygulamalar › Chrome › İzinler › Kişiler › İzin ver) ya da elle yazın.",
+          hata: true,
+        })
+        return
       }
-    } catch {
-      /* kullanıcı iptal etti ya da desteklenmiyor — elle yazabilir */
+      if (ad) setIlgiliKisi(ad)
+      if (tel) setTelefon(tel)
+      if (degisiklikTakip) setDegisti(true)
+      setRehberMesaj({ metin: "Rehberden geldi — adı ve telefonu istediğiniz gibi düzeltebilirsiniz.", hata: false })
+      // İmleç ad kutusunun sonuna: kişi hemen düzeltebilsin
+      setTimeout(() => {
+        const el = ilgiliRef.current
+        if (!el) return
+        el.focus()
+        el.setSelectionRange(el.value.length, el.value.length)
+      }, 50)
+    } catch (e) {
+      const kod = e instanceof Error && e.name && e.name !== "Error" ? ` (${e.name})` : ""
+      setRehberMesaj({
+        metin: `Rehber açılamadı${kod}. Adı ve telefonu elle yazabilirsiniz.`,
+        hata: true,
+      })
     }
   }
   // Geliş tarihi & saati — YENİ kayıtta ikisi de TARAYICININ saatinden otomatik dolar.
@@ -535,7 +594,7 @@ export function IsFormu({
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <label className={labelClass}>İlgili kişi & telefon *</label>
-            {rehberVar && (
+            {rehberDurum !== "gizli" && (
               <button
                 type="button"
                 onClick={rehberdenSec}
@@ -548,6 +607,7 @@ export function IsFormu({
           </div>
           <div className="grid gap-3.5 sm:grid-cols-2">
             <Input
+              ref={ilgiliRef}
               id="ilgili_kisi"
               name="ilgili_kisi"
               placeholder="Ad Soyad"
@@ -566,6 +626,14 @@ export function IsFormu({
               aria-invalid={!!fe.telefon}
             />
           </div>
+          {rehberMesaj && (
+            <p
+              role={rehberMesaj.hata ? "alert" : "status"}
+              className={cn("text-[12px]", rehberMesaj.hata ? "text-destructive" : "text-muted-foreground")}
+            >
+              {rehberMesaj.metin}
+            </p>
+          )}
         </div>
         <div className="mt-3.5 grid gap-1.5 sm:max-w-[50%]">
           {stokGoster ? (
