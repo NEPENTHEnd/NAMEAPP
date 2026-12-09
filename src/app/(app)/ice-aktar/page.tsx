@@ -3,7 +3,7 @@ import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { getYonetici } from "@/lib/auth"
 import { FotoArsivSil } from "@/components/foto-arsiv-sil"
-import { buttonVariants } from "@/components/ui/button"
+import { FotoZipIndir } from "@/components/foto-zip-indir"
 
 const FOTO_KOTA = 512 * 1024 * 1024 // 0,5 GB
 
@@ -96,19 +96,15 @@ export default async function IceAktarSayfasi() {
               Depo dolmak üzere — arşivleyip silin (dolunca yeni fotoğraf yüklenemez).
             </p>
           )}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <a
-              href="/raporlar/fotolar-zip"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              Tüm fotoğrafları indir (ZIP)
-            </a>
+          <div className="mt-3 flex flex-wrap items-start gap-2">
+            <FotoZipIndir adet={fotoAdet ?? 0} />
             <FotoArsivSil ay="" adet={fotoAdet ?? 0} />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Fotoğraflar <strong>fiş no</strong> isimleriyle ZIP'e iner; indirip
-            yedekledikten sonra "Fotoğrafları sil" ile depo boşaltılır. Fiş no ve kayıt
-            bilgileri kalıcıdır. Aya göre indirmek için <Link href="/raporlar" className="text-primary underline underline-offset-2">Raporlar</Link>'ı kullanın.
+            Fotoğraflar <strong>fiş no</strong> isimleriyle ZIP'e iner (ZIP tarayıcıda
+            hazırlanır, fotoğraf sayısına göre birkaç dakika sürebilir; bu sırada sayfayı
+            kapatmayın). İndirip yedekledikten sonra "Fotoğrafları sil" ile depo boşaltılır.
+            Fiş no ve kayıt bilgileri kalıcıdır.
           </p>
         </div>
       </section>
