@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import Link from "next/link"
+import { NiyetLink as Link } from "@/components/niyet-link"
 import { useRouter } from "next/navigation"
 
 import { isHucreGuncelle } from "@/app/actions/is"

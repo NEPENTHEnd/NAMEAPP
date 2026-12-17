@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, useTransition } from "react"
-import Link from "next/link"
+import { NiyetLink as Link } from "@/components/niyet-link"
 
 import { createClient } from "@/lib/supabase/client"
 import { bildirimleriOkunduIsaretle } from "@/app/actions/is"

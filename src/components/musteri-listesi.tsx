@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState, type ReactNode } from "react"
-import Link from "next/link"
+import { NiyetLink as Link } from "@/components/niyet-link"
 import { useRouter } from "next/navigation"
 
 import { Input } from "@/components/ui/input"

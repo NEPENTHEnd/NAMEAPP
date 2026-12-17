@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { redirect } from "next/navigation"
 
 import { createClient } from "@/lib/supabase/server"
@@ -16,7 +17,8 @@ export type Kullanici = {
 
 // Giriş yapan kullanıcıyı + profilini döndürür. Oturum yoksa /giris'e atar.
 // Sayfa/layout'larda savunma amaçlı (middleware'e ek) kullanılır.
-export async function getKullanici(): Promise<Kullanici> {
+// cache: layout ve sayfa aynı istekte ikisi de çağırır — Supabase'e bir kez sorulur.
+export const getKullanici = cache(async (): Promise<Kullanici> => {
   const supabase = await createClient()
 
   const {
@@ -42,7 +44,7 @@ export async function getKullanici(): Promise<Kullanici> {
     aktif: profil?.aktif ?? true,
     hizliFiltre: (user.user_metadata as Record<string, unknown> | undefined)?.hizli_filtre ?? null,
   }
-}
+})
 
 // Yönetici e-posta doğrulaması açıksa bu oturum doğrulanmış olmalı (0027).
 // (RPC yoksa/hata verirse uygulama katmanı geçer; asıl zorunluluk veritabanında,

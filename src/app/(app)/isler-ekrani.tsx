@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react"
 import type { CSSProperties } from "react"
 import Image from "next/image"
-import Link from "next/link"
+import { NiyetLink as Link } from "@/components/niyet-link"
 import { useRouter, useSearchParams } from "next/navigation"
 
+import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import { kaydedildiGoster } from "@/lib/toast"
 import { isTasima, isGeriAl, isSil } from "@/app/actions/is"
@@ -55,7 +56,7 @@ export type Kayit = {
   grup_id: string | null
   sube_id: string | null
   olusturan_ad: string | null
-  ilk_foto_url: string | null // satır üzerine gelince gösterilen küçük önizleme
+  ilk_foto_yolu: string | null // ilk fotoğrafın depodaki yolu (üzerine gelince önizleme)
   fis_duzenlenebilir?: boolean // fiş no elle düzeltilebilir mi (lib/fis-duzeltme)
 }
 
@@ -322,6 +323,18 @@ export function IslerEkrani({
   const onizlemeRef = useRef<HTMLDivElement>(null)
   const imlecRef = useRef({ x: 0, y: 0 })
   const beklemeRef = useRef<number | null>(null) // gecikme zamanlayıcısı
+  const onizlemeYolRef = useRef<string | null>(null) // fare şu an hangi fotoğrafın üstünde
+  const imzaliRef = useRef<Map<string, string>>(new Map()) // yol → imzalı bağlantı
+  // Bağlantı yalnız fare gerçekten durunca alınır (liste açılışını bekletmesin)
+  async function onizlemeAc(yol: string) {
+    let url = imzaliRef.current.get(yol)
+    if (!url) {
+      const { data } = await createClient().storage.from("foto").createSignedUrl(yol, 60 * 60)
+      url = data?.signedUrl
+      if (url) imzaliRef.current.set(yol, url)
+    }
+    if (url && onizlemeYolRef.current === yol) setOnizlemeUrl(url)
+  }
   const gecikmeIptal = useCallback(() => {
     if (beklemeRef.current != null) {
       window.clearTimeout(beklemeRef.current)
@@ -789,17 +802,19 @@ export function IslerEkrani({
                   className="min-w-[130px] max-w-[210px]"
                   // Önizleme YALNIZ Cihaz hücresinde ~3 sn beklenince açılır
                   onMouseEnter={(e) => {
-                    if (surukle || !k.ilk_foto_url) return
+                    if (surukle || !k.ilk_foto_yolu) return
                     imlecRef.current = { x: e.clientX, y: e.clientY }
-                    const url = k.ilk_foto_url
+                    const yol = k.ilk_foto_yolu
                     gecikmeIptal()
-                    beklemeRef.current = window.setTimeout(() => setOnizlemeUrl(url), ONIZLEME_GECIKME)
+                    onizlemeYolRef.current = yol
+                    beklemeRef.current = window.setTimeout(() => void onizlemeAc(yol), ONIZLEME_GECIKME)
                   }}
                   onMouseMove={(e) => {
                     if (beklemeRef.current != null || onizlemeUrl) imlecRef.current = { x: e.clientX, y: e.clientY }
                   }}
                   onMouseLeave={() => {
                     gecikmeIptal()
+                    onizlemeYolRef.current = null
                     setOnizlemeUrl(null)
                   }}
                 >

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react"
-import Link from "next/link"
+import { NiyetLink as Link } from "@/components/niyet-link"
 import { useRouter } from "next/navigation"
 
 import { cn } from "@/lib/utils"

@@ -29,14 +29,21 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  // ÖNEMLİ: getClaims/getUser arasına başka kod koymayın; oturum buna göre tazelenir.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
   const isAuthRoute =
     request.nextUrl.pathname.startsWith("/giris") ||
     request.nextUrl.pathname.startsWith("/kayit")
+
+  // Oturumu tazeler ve belirtecin imzasını BURADA doğrular (her istekte Supabase'e
+  // gidiş geliş yok). Bu yalnız ön kapıdır: asıl kontrolü sayfalar getKullanici()
+  // ile, veriyi de veritabanı kuralları yapar.
+  const { data: kimlik } = await supabase.auth.getClaims()
+  let girisli = !!kimlik?.claims
+  // Giriş sayfasında Supabase'e SOR: oturumu iptal edilmiş ama belirteci henüz
+  // dolmamış kişi yoksa "/" ile "/giris" arasında sonsuz döngüye girer.
+  if (girisli && isAuthRoute) {
+    const { data } = await supabase.auth.getUser()
+    girisli = !!data.user
+  }
 
   // /takip herkese açık (müşteri takip portalı) — oturum gerekmez.
   // /sifre-yenile: e-postadaki bağlantıyla OTURUMSUZ gelinir; bağlantı doğrulanınca
@@ -46,14 +53,14 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/takip") ||
     request.nextUrl.pathname.startsWith("/sifre-yenile")
 
-  if (!user && !isPublicRoute) {
+  if (!girisli && !isPublicRoute) {
     // Oturum yoksa giriş sayfasına yönlendir.
     const url = request.nextUrl.clone()
     url.pathname = "/giris"
     return NextResponse.redirect(url)
   }
 
-  if (user && isAuthRoute) {
+  if (girisli && isAuthRoute) {
     // Zaten giriş yapmışsa giriş sayfasından ana sayfaya gönder.
     const url = request.nextUrl.clone()
     url.pathname = "/"

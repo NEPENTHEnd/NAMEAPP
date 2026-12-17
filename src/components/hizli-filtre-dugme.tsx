@@ -1,4 +1,4 @@
-import Link from "next/link"
+import { NiyetLink as Link } from "@/components/niyet-link"
 
 import { tint } from "@/components/rozet"
 import { ustYaziRengi } from "@/lib/hizli-filtre"
