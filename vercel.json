@@ -1,4 +1,5 @@
 {
+  "regions": ["fra1"],
   "crons": [
     { "path": "/api/rapor-gunluk", "schedule": "0 18 * * *" },
     { "path": "/api/rapor-haftalik", "schedule": "0 7 * * 1" }
